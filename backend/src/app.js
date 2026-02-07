@@ -46,6 +46,16 @@ if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
+// Root route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Welcome to Inventory Management API',
+    healthCheck: '/health',
+    apiBase: '/api/v1'
+  });
+});
+
 // Health check route
 app.get('/health', (req, res) => {
   res.status(200).json({

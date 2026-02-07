@@ -22,9 +22,9 @@ const testConnection = async () => {
   try {
     const { data, error } = await supabase
       .from('businesses')
-      .select('count')
+      .select('id')
       .limit(1);
-    
+
     if (error) throw error;
     console.log('✅ Supabase connected successfully!');
     return true;

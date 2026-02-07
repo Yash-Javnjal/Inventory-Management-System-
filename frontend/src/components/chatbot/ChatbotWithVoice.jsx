@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { gsap } from "gsap";
+import { useAuth } from "../../context/AuthContext";
 import "./ChatbotWithVoice.css";
 
 export default function ChatbotWithVoice() {
+  const { user } = useAuth();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
   const [listening, setListening] = useState(false);
@@ -443,14 +445,15 @@ export default function ChatbotWithVoice() {
     applyAnimationState("processing");
 
     try {
-      const res = await fetch("http://localhost:3000/api/v1/chatbot/chat", {
+      const res = await fetch("http://localhost:5000/api/v1/chatbot/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
           message,
-          lang
+          lang,
+          businessId: user?.businessId
         })
       });
 

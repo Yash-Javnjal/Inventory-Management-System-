@@ -3,7 +3,7 @@ const axios = require("axios");
 
 async function classifyQuery(text) {
   console.log("Classifying text:", text);
-  
+
   try {
     const prompt = `You are an inventory management intent classifier. Classify the user query into EXACTLY ONE intent:
 
@@ -17,6 +17,7 @@ async function classifyQuery(text) {
       OVERSTOCKED_PRODUCTS - User asks about products with too much stock
       PRODUCT_PRICING - User asks about product prices or profit margins
       INVENTORY_SUMMARY - User asks for overall inventory summary or statistics
+      SUPPLIER_DEMAND - User wants to order/request products from a supplier
       OPINION - User asks for recommendations or opinions
       GREETING - User greets or says hello
       HELP - User asks for help or what they can do
@@ -24,31 +25,23 @@ async function classifyQuery(text) {
 
       Examples:
       "चावल का स्टॉक कितना है?" → STOCK_QUERY
-      "तांदळाचा साठा किती आहे?" → STOCK_QUERY
       "How much rice is left?" → STOCK_QUERY
-      "rice stock" → STOCK_QUERY
       "कम स्टॉक वाली चीजें" → LOW_STOCK
       "low stock items" → LOW_STOCK
-      "कमी स्टॉक वस्तू" → LOW_STOCK
       "dead stock products" → DEAD_STOCK
-      "नहीं बिकने वाले उत्पाद" → DEAD_STOCK
       "tell me about rice product" → PRODUCT_DETAILS
-      "rice product details" → PRODUCT_DETAILS
       "show me all dairy products" → CATEGORY_PRODUCTS
       "products from ABC supplier" → SUPPLIER_PRODUCTS
       "which products are expiring" → EXPIRING_PRODUCTS
-      "expiring items" → EXPIRING_PRODUCTS
       "overstocked products" → OVERSTOCKED_PRODUCTS
-      "too much stock" → OVERSTOCKED_PRODUCTS
       "rice price" → PRODUCT_PRICING
-      "profit margin of rice" → PRODUCT_PRICING
       "inventory summary" → INVENTORY_SUMMARY
-      "total stock value" → INVENTORY_SUMMARY
+      "Order 50 rice from Amit" → SUPPLIER_DEMAND
+      "अमित से 100 चावल मंगवाने हैं" -> SUPPLIER_DEMAND
+      "मणिक कडून 50 मॅगी मागवायच्या आहेत" -> SUPPLIER_DEMAND
       "which product is best" → OPINION
       "hello" → GREETING
-      "नमस्ते" → GREETING
       "help me" → HELP
-      "मदद करो" → HELP
 
       Rules:
       - Understand ANY language (English, Hindi, Marathi, Tamil, Telugu)
@@ -84,12 +77,12 @@ async function classifyQuery(text) {
         );
 
         const raw = response.data.choices[0].message.content.trim().toUpperCase();
-        
+
         const allowed = [
           "STOCK_QUERY", "LOW_STOCK", "DEAD_STOCK", "PRODUCT_DETAILS",
           "CATEGORY_PRODUCTS", "SUPPLIER_PRODUCTS", "EXPIRING_PRODUCTS",
           "OVERSTOCKED_PRODUCTS", "PRODUCT_PRICING", "INVENTORY_SUMMARY",
-          "OPINION", "GREETING", "HELP", "UNKNOWN"
+          "SUPPLIER_DEMAND", "OPINION", "GREETING", "HELP", "UNKNOWN"
         ];
 
         // Extract the intent from response
@@ -107,14 +100,10 @@ async function classifyQuery(text) {
     }
 
     // Fallback to rule-based classification
-    console.log("Using fallback classification for:", text);
-    const fallbackResult = fallbackClassification(text);
-    console.log("Fallback classification result:", fallbackResult);
-    return fallbackResult;
+    return fallbackClassification(text);
 
   } catch (error) {
     console.error("LLM classification failed:", error.message);
-    console.log("Using fallback classification due to error");
     return fallbackClassification(text);
   }
 }
@@ -122,73 +111,33 @@ async function classifyQuery(text) {
 // Rule-based fallback classification
 function fallbackClassification(text) {
   const lowerText = text.toLowerCase();
-  
-  // Greeting patterns (check first)
-  if (lowerText.match(/\b(hello|hi|hey|नमस्ते|नमस्कार|வணக்கம்|నమస్కారం)\b/)) {
-    return "GREETING";
+
+  if (lowerText.match(/\b(hello|hi|hey|नमस्ते|नमस्कार|வணக்கம்|నమస్కారం)\b/)) return "GREETING";
+  if (lowerText.match(/\b(help|मदद|सहायता|உதவி|సహాయం)\b/)) return "HELP";
+
+  // Supplier Demand Patterns
+  if (lowerText.match(/\b(order|demand|request|buy|purchase|मंगवानी|मंगवा|मागवायचे|मागवणे|मागणी|खरेदी)\b/)) {
+    return "SUPPLIER_DEMAND";
   }
-  
-  // Help patterns (check early)
-  if (lowerText.match(/\b(help|मदद|सहायता|உதவி|సహాయం)\b/)) {
-    return "HELP";
-  }
-  
-  // Low stock patterns (check before general stock)
-  if (lowerText.match(/\b(low stock|कम स्टॉक|कमी स्टॉक|குறைந்த ஸ்டாக்|తక్కువ స్టాక్)\b/)) {
-    return "LOW_STOCK";
-  }
-  
-  // Dead stock patterns (check before general stock)
-  if (lowerText.match(/\b(dead stock|डेड स्टॉक|मृत स्टॉक|டெட் ஸ்டாக்|డెడ్ స్టాక్|unsold|नहीं बिका|विकला नाही|விற்கப்படாத|అమ్మకం కాని)\b/)) {
-    return "DEAD_STOCK";
-  }
-  
-  // Expiring patterns (check before general stock)
-  if (lowerText.match(/\b(expir|expire|expiry|एक्सपायर|कालबाह्य|मुदत|காலாவதி|గడువు|కాలం చెల్లిన)\b/)) {
-    return "EXPIRING_PRODUCTS";
-  }
-  
-  // Overstocked patterns (check before general stock)
-  if (lowerText.match(/\b(overstock|too much|excess|अधिक स्टॉक|जास्त स्टॉक|अतिरिक्त|அதிக ஸ்டாக்|అధిక స్టాక్|అదనపు)\b/)) {
-    return "OVERSTOCKED_PRODUCTS";
-  }
-  
-  // Summary patterns (check before general queries)
-  if (lowerText.match(/\b(summary|total|overall|report|सारांश|कुल|एकूण|रिपोर्ट|சுருக்கம்|மொத்தம்|మొత్తం|నివేదిక)\b/)) {
-    return "INVENTORY_SUMMARY";
-  }
-  
-  // Pricing patterns
-  if (lowerText.match(/\b(price|pricing|profit|cost|margin|कीमत|मूल्य|लाभ|किंमत|விலை|లాభం|ధర)\b/)) {
-    return "PRODUCT_PRICING";
-  }
-  
-  // Product details patterns
-  if (lowerText.match(/\b(details|about|tell me|information|info|विवरण|बारे में|विषयी|பற்றி|గురించి|जानकारी)\b/) && 
-      lowerText.match(/\b(product|उत्पाद|वस्तु|தயாரிப்பு|ఉత్పత్తి)\b/)) {
+
+  if (lowerText.match(/\b(low stock|कम स्टॉक|कमी स्टॉक|குறைந்த ஸ்டாக்|తక్కువ స్టాక్)\b/)) return "LOW_STOCK";
+  if (lowerText.match(/\b(dead stock|डेड स्टॉक|मृत स्टॉक|டெட் ஸ்டாக்|డెడ్ స్టాక్|unsold|नहीं बिका|विकला नाही)\b/)) return "DEAD_STOCK";
+  if (lowerText.match(/\b(expir|expire|expiry|एक्सपायर|कालबाह्य|முदत|காலாவதி)\b/)) return "EXPIRING_PRODUCTS";
+  if (lowerText.match(/\b(overstock|too much|excess|अधिक स्टॉक|जास्त स्टॉक|अतिरिक्त)\b/)) return "OVERSTOCKED_PRODUCTS";
+  if (lowerText.match(/\b(summary|total|overall|report|सारांश|कुल|एकूण|रिपोर्ट)\b/)) return "INVENTORY_SUMMARY";
+  if (lowerText.match(/\b(price|pricing|profit|cost|margin|कीमत|मूल्य|लाभ|किंमत|விலை)\b/)) return "PRODUCT_PRICING";
+
+  if (lowerText.match(/\b(details|about|information|info|विवरण|बारे में|विषयी|பற்றி|గురించి)\b/) &&
+    lowerText.match(/\b(product|उत्पाद|वस्तु|தயாரிப்பு|ఉత్పత్తి)\b/)) {
     return "PRODUCT_DETAILS";
   }
-  
-  // Category patterns
-  if (lowerText.match(/\b(category|categories|श्रेणी|वर्ग|प्रकार|பிரிவு|வகை|వర్గం|రకం)\b/)) {
-    return "CATEGORY_PRODUCTS";
-  }
-  
-  // Supplier patterns
-  if (lowerText.match(/\b(supplier|vendor|आपूर्तिकर्ता|पुरवठादार|विक्रेता|சப்ளையர்|விற்பனையாளர்|సప్లయర్|విక్రేత)\b/)) {
-    return "SUPPLIER_PRODUCTS";
-  }
-  
-  // Opinion patterns
-  if (lowerText.match(/\b(best|recommend|suggest|opinion|सबसे अच्छा|सुझाव|राय|सर्वोत्तम|शिफारस|சிறந்த|பரிந்துரை|ఉత్తమ|సిఫార్సు)\b/)) {
-    return "OPINION";
-  }
-  
-  // Stock query patterns (check last, as it's most general)
-  if (lowerText.match(/\b(stock|स्टॉक|साठा|ஸ்டாக்|స్టాక్|inventory|इन्वेंटरी|how much|कितना|किती|எவ்வளவு|ఎంత)\b/)) {
-    return "STOCK_QUERY";
-  }
-  
+
+  if (lowerText.match(/\b(category|categories|श्रेणी|वर्ग|प्रकार|பிரிவு|வகை|వర్గం)\b/)) return "CATEGORY_PRODUCTS";
+  if (lowerText.match(/\b(supplier|vendor|आपूर्तिकर्ता|पुरवठादार|विक्रेता|சப்ளையர்|సప్లయర్)\b/)) return "SUPPLIER_PRODUCTS";
+  if (lowerText.match(/\b(best|recommend|suggest|opinion|सबसे अच्छा|सुझाव|राय|सर्वोत्तम|சிறந்த|ఉత్తమ)\b/)) return "OPINION";
+
+  if (lowerText.match(/\b(stock|स्टॉक|साठा|ஸ்டாக்|స్టాక్|inventory|इन्वेंटरी|how much|कितना|किती|எவ்வளவு)\b/)) return "STOCK_QUERY";
+
   return "UNKNOWN";
 }
 
